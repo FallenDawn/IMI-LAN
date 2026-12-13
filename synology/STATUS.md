@@ -23,3 +23,7 @@ This was a cross-build/structural validation only. Neither artifact has yet been
 4. Test camera discovery, live WebRTC video/audio, PTZ, multi-view and H.265.
 5. Test upgrade retention and uninstall/reinstall behavior.
 6. Repeat the same test suite on at least one real ARMv8 DSM model before claiming ARMv8 device support.
+
+## CI trigger check
+
+A documentation-only commit on `feature/synology-dsm7` is used to verify that the Synology package workflow starts on push. It does not change package contents or claim hardware validation.
