@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 set -eu
 
 PKGDEST="${SYNOPKG_PKGDEST}"
@@ -29,7 +29,7 @@ alive() {
 wait_port() {
   port="$1"; i=0
   while [ "$i" -lt 30 ]; do
-    if command -v nc >/dev/null 2>&1 && nc -z 127.0.0.1 "$port" >/dev/null 2>&1; then return 0; fi
+    if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then exec 3>&-; return 0; fi
     i=$((i + 1)); sleep 1
   done
   return 1
