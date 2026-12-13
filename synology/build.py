@@ -191,7 +191,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--arch", choices=sorted(TARGETS), required=True)
     parser.add_argument("--go", default=os.environ.get("GO", "go"))
-    parser.add_argument("--version", default=VERSION_DEFAULT, help="DSM package version, e.g. 2.1.7-0001")\n    parser.add_argument("--app-version", default=None, help="IMI-LAN application version embedded in gateway; defaults to the part before the DSM build suffix")
+    parser.add_argument("--version", default=VERSION_DEFAULT, help="DSM package version, e.g. 2.1.7-0001")
+    parser.add_argument("--app-version", default=None, help="IMI-LAN application version embedded in gateway; defaults to the part before the DSM build suffix")
     build(parser.parse_args())
 
 
