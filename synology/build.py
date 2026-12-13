@@ -61,7 +61,7 @@ def write_info(path: Path, arch: str, version: str) -> None:
         "displayname": "IMI-LAN",
         "description": "米家摄像头局域网监控服务。通过浏览器访问，支持多画面、云台控制和本地 WebRTC。",
         "arch": arch,
-        "os_min_ver": "7.0-40000",
+        "os_min_ver": "7.2-64570",
         "maintainer": "FallenDawn",
         "maintainer_url": "https://github.com/FallenDawn/IMI-LAN",
         "support_url": "https://github.com/FallenDawn/IMI-LAN/issues",
