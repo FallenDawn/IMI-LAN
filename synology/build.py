@@ -13,6 +13,8 @@ import io
 import os
 import shutil
 import struct
+from datetime import datetime, timezone
+import subprocess
 import tarfile
 from pathlib import Path
 
@@ -54,7 +56,12 @@ def make_tgz(root: Path, output: Path) -> None:
                 add_tree_tar(tf, root)
 
 
-def write_info(path: Path, arch: str, version: str, payload_md5: str) -> None:
+def write_info(
+    path: Path, arch: str, version: str, payload_md5: str,
+    extract_size_kb: int, toolkit_version: str,
+) -> None:
+    # Match Synology's pkg_make_spk() metadata. DSM 6+ measures extractsize
+    # in KiB; Synology's own builder obtains it with du -sk.
     fields = {
         "package": "imi-lan",
         "version": version,
@@ -66,12 +73,14 @@ def write_info(path: Path, arch: str, version: str, payload_md5: str) -> None:
         "maintainer_url": "https://github.com/FallenDawn/IMI-LAN",
         "support_url": "https://github.com/FallenDawn/IMI-LAN/issues",
         "install_dep_packages": "Node.js_v22",
+        "extractsize": str(extract_size_kb),
+        "toolkit_version": toolkit_version,
+        "create_time": datetime.now(timezone.utc).strftime("%Y%m%d-%H:%M:%S"),
         "checksum": payload_md5,
         "startable": "yes",
         "ctl_stop": "yes",
     }
-    path.write_text("".join(f'{key}="{value}"\n' for key, value in fields.items()), encoding="utf-8")
-
+    path.write_text("".join(f'{key}="{value}"\\n' for key, value in fields.items()), encoding="utf-8")
 
 def verify_elf(path: Path, expected: int) -> None:
     with path.open("rb") as stream:
@@ -132,7 +141,15 @@ def build(args: argparse.Namespace) -> Path:
     (pkg / "conf").mkdir()
     shutil.copy2(package_tgz, pkg / "package.tgz")
     payload_md5 = hashlib.md5(package_tgz.read_bytes()).hexdigest()
-    write_info(pkg / "INFO", args.arch, args.version, payload_md5)
+    # Mirror Synology's pkg_make_package() extractsize calculation.
+    extract_size_kb = int(subprocess.check_output(
+        ["du", "-sk", str(stage)], text=True
+    ).split()[0])
+    toolkit_version = os.environ.get("DSM_BUILD_NUM", "64570")
+    write_info(
+        pkg / "INFO", args.arch, args.version, payload_md5,
+        extract_size_kb, toolkit_version,
+    )
 
     for name in ("preinst", "postinst", "preuninst", "postuninst", "start-stop-status"):
         destination = pkg / "scripts" / name
@@ -171,6 +188,13 @@ def build(args: argparse.Namespace) -> Path:
         if f'arch="{args.arch}"' not in info_text:
             raise RuntimeError("SPK INFO architecture mismatch")
         info_values = dict(line.split("=", 1) for line in info_text.splitlines() if "=" in line)
+        required_info = ("package", "version", "arch", "os_min_ver", "extractsize",
+                         "toolkit_version", "create_time", "checksum")
+        missing_info = [key for key in required_info if key not in info_values]
+        if missing_info:
+            raise RuntimeError(f"SPK INFO missing fields: {missing_info}")
+        if not info_values["extractsize"].strip('"').isdigit():
+            raise RuntimeError("SPK INFO extractsize must be a KiB integer")
         if info_values.get("checksum", "").strip('"') != hashlib.md5(tf.extractfile("package.tgz").read()).hexdigest():
             raise RuntimeError("SPK package.tgz checksum mismatch")
         payload = tf.extractfile("package.tgz").read()
