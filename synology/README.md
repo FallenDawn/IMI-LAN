@@ -2,6 +2,11 @@
 
 This directory contains the Synology DSM 7 native package integration. It reuses the patched go2rtc engine, gateway, QR helper, and web frontend already used by the fnOS package.
 
+## Requirements
+
+- DSM 7.2 or newer. The QR login helper uses Synology's Node.js v22 package.
+- The package installs the official `Node.js_v22` dependency automatically.
+
 ## Supported build targets
 
 | SPK | Synology architecture | Go target | Initial status |
