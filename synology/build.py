@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SYN = ROOT / "synology"
 BUILD = SYN / ".build"
 DIST = SYN / "dist"
-VERSION_DEFAULT = "2.1.7"
+VERSION_DEFAULT = "2.1.7-0001"
 TARGETS = {"x86_64": ("amd64", 62), "armv8": ("arm64", 183)}
 
 
@@ -107,7 +107,7 @@ def build(args: argparse.Namespace) -> Path:
     fpk.build_go(
         go, ROOT / "fpk" / "gateway", gateway,
         goos="linux", goarch=goarch,
-        ldflags=f"-s -w -X main.version={args.version}",
+        ldflags=f"-s -w -X main.version={args.app_version or args.version.split(chr(45), 1)[0]}",
     )
     verify_elf(engine, machine)
     verify_elf(gateway, machine)
@@ -191,7 +191,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--arch", choices=sorted(TARGETS), required=True)
     parser.add_argument("--go", default=os.environ.get("GO", "go"))
-    parser.add_argument("--version", default=VERSION_DEFAULT)
+    parser.add_argument("--version", default=VERSION_DEFAULT, help="DSM package version, e.g. 2.1.7-0001")\n    parser.add_argument("--app-version", default=None, help="IMI-LAN application version embedded in gateway; defaults to the part before the DSM build suffix")
     build(parser.parse_args())
 
 
