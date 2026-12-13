@@ -227,3 +227,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# Keep the DSM package builder self-validating in CI.
