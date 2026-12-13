@@ -3,6 +3,7 @@ set -eu
 PKGVAR="${SYNOPKG_PKGVAR}"
 PKGDEST="${SYNOPKG_PKGDEST}"
 mkdir -p "$PKGVAR/config" "$PKGVAR/log" "$PKGVAR/run"
+chown -R imi_lan:imi_lan "$PKGVAR"
 chmod 700 "$PKGVAR/config" "$PKGVAR/run"
 CONFIG="$PKGVAR/config/go2rtc.yaml"
 if [ ! -f "$CONFIG" ]; then
