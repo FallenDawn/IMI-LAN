@@ -34,6 +34,19 @@ Output is written to `synology/dist/`. The build script imports the existing `fp
 - Web entry: `http://<NAS-LAN-IP>:1984`.
 - go2rtc API and QR helper are bound to loopback; only the gateway is exposed on the LAN.
 
+### Initial password shown in Package Center
+
+On a first-time installation, `scripts/postinst` writes a short installation summary to the path in `SYNOPKG_TEMP_LOGFILE`. DSM Package Center displays this message after installation, including the web address, username, and generated initial password.
+
+The password display is deliberately independent of password creation:
+
+- `config/access.pass` is created only if it is missing or empty.
+- If package data is retained and the password file already exists, that existing password is still displayed after an install/reinstall.
+- An upgrade (`SYNOPKG_PKG_STATUS=UPGRADE`) does not display the password and never replaces it.
+- The password is not written to the normal service log.
+
+The package data directory is retained across upgrades. Users should save the password displayed by Package Center and change it through the IMI-LAN web settings if desired.
+
 The QR login helper requires Node.js 22. The package declares the DSM Node.js 22 package dependency. If that dependency is unavailable for a particular model/architecture, QR login will be unavailable until a compatible runtime is provided.
 
 ## Validation policy
