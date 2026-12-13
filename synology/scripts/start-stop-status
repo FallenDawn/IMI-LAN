@@ -1,6 +1,12 @@
 #!/bin/bash
 set -eu
 
+# DSM may call these lifecycle checks before start/stop. They must not
+# fall through to the unsupported-command error below.
+case "${1:-}" in
+  prestart|prestop) exit 0 ;;
+esac
+
 PKGDEST="${SYNOPKG_PKGDEST}"
 PKGVAR="${SYNOPKG_PKGVAR}"
 RUN="$PKGVAR/run"
@@ -35,7 +41,7 @@ wait_port() {
   return 1
 }
 find_node() {
-  for p in /var/packages/nodejs_v22/target/usr/local/bin/node /var/packages/nodejs_v22/target/bin/node /usr/local/bin/node /usr/bin/node; do
+  for p in /var/packages/Node.js_v22/target/usr/local/bin/node /var/packages/Node.js_v22/target/bin/node /usr/local/bin/node /usr/bin/node; do
     [ -x "$p" ] && { echo "$p"; return 0; }
   done
   command -v node 2>/dev/null || true
