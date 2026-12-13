@@ -54,7 +54,7 @@ def make_tgz(root: Path, output: Path) -> None:
                 add_tree_tar(tf, root)
 
 
-def write_info(path: Path, arch: str, version: str) -> None:
+def write_info(path: Path, arch: str, version: str, payload_md5: str) -> None:
     fields = {
         "package": "imi-lan",
         "version": version,
@@ -66,6 +66,7 @@ def write_info(path: Path, arch: str, version: str) -> None:
         "maintainer_url": "https://github.com/FallenDawn/IMI-LAN",
         "support_url": "https://github.com/FallenDawn/IMI-LAN/issues",
         "install_dep_packages": "Node.js_v22",
+        "checksum": payload_md5,
         "startable": "yes",
         "ctl_stop": "yes",
     }
@@ -130,7 +131,8 @@ def build(args: argparse.Namespace) -> Path:
     (pkg / "scripts").mkdir(parents=True)
     (pkg / "conf").mkdir()
     shutil.copy2(package_tgz, pkg / "package.tgz")
-    write_info(pkg / "INFO", args.arch, args.version)
+    payload_md5 = hashlib.md5(package_tgz.read_bytes()).hexdigest()
+    write_info(pkg / "INFO", args.arch, args.version, payload_md5)
 
     for name in ("preinst", "postinst", "preuninst", "postuninst", "start-stop-status"):
         destination = pkg / "scripts" / name
@@ -168,6 +170,9 @@ def build(args: argparse.Namespace) -> Path:
         info_text = tf.extractfile("INFO").read().decode("utf-8")
         if f'arch="{args.arch}"' not in info_text:
             raise RuntimeError("SPK INFO architecture mismatch")
+        info_values = dict(line.split("=", 1) for line in info_text.splitlines() if "=" in line)
+        if info_values.get("checksum", "").strip('"') != hashlib.md5(tf.extractfile("package.tgz").read()).hexdigest():
+            raise RuntimeError("SPK package.tgz checksum mismatch")
         payload = tf.extractfile("package.tgz").read()
         with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as app:
             app_names = set(app.getnames())
