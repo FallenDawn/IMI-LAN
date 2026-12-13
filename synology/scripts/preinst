@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+ARCH="$(uname -m)"
+case "$ARCH" in
+  x86_64|amd64) [ "${SYNOPKG_DSM_ARCH:-x86_64}" = "x86_64" ] || exit 1 ;;
+  aarch64|arm64) [ "${SYNOPKG_DSM_ARCH:-armv8}" = "armv8" ] || exit 1 ;;
+  *) echo "Unsupported CPU architecture: $ARCH" > "${SYNOPKG_TEMP_LOGFILE:-/dev/null}"; exit 1 ;;
+esac
+exit 0
