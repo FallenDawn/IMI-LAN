@@ -121,7 +121,7 @@ def build(args: argparse.Namespace) -> Path:
     shutil.copytree(ROOT / "web", stage / "www")
     shutil.copytree(ROOT / "fpk" / "app" / "ui", stage / "ui")
     (stage / "share").mkdir()
-    shutil.copy2(ROOT / "go2rtc.yaml.example", stage / "share" / "go2rtc.yaml.example")
+    shutil.copy2(SYN / "go2rtc.yaml.example", stage / "share" / "go2rtc.yaml.example")
 
     package_tgz = work / "package.tgz"
     make_tgz(stage, package_tgz)
@@ -137,6 +137,8 @@ def build(args: argparse.Namespace) -> Path:
         shutil.copy2(SYN / "scripts" / name, destination)
         destination.chmod(0o755)
     shutil.copy2(SYN / "conf" / "privilege", pkg / "conf" / "privilege")
+    shutil.copy2(SYN / "conf" / "resource", pkg / "conf" / "resource")
+    shutil.copy2(SYN / "imi-lan.sc", pkg / "imi-lan.sc")
     shutil.copy2(ROOT / "LICENSE", pkg / "LICENSE")
 
     icon_source = ROOT / "desktop" / "assets" / "icon.png"
@@ -158,7 +160,7 @@ def build(args: argparse.Namespace) -> Path:
         required = {
             "INFO", "package.tgz", "scripts/preinst", "scripts/postinst",
             "scripts/preuninst", "scripts/postuninst", "scripts/start-stop-status",
-            "conf/privilege", "PACKAGE_ICON.PNG", "PACKAGE_ICON_256.PNG",
+            "conf/privilege", "conf/resource", "imi-lan.sc", "PACKAGE_ICON.PNG", "PACKAGE_ICON_256.PNG",
         }
         missing = required - names
         if missing:
