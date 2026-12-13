@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+PKGVAR="${SYNOPKG_PKGVAR}"
+PKGDEST="${SYNOPKG_PKGDEST}"
+mkdir -p "$PKGVAR/config" "$PKGVAR/log" "$PKGVAR/run"
+chmod 700 "$PKGVAR/config" "$PKGVAR/run"
+CONFIG="$PKGVAR/config/go2rtc.yaml"
+if [ ! -f "$CONFIG" ]; then
+  cp "$PKGDEST/share/go2rtc.yaml.example" "$CONFIG"
+  chmod 600 "$CONFIG"
+fi
+PASS_FILE="$PKGVAR/config/access.pass"
+SECRET_FILE="$PKGVAR/config/access.secret"
+if [ ! -s "$PASS_FILE" ]; then
+  PASS="$(openssl rand -hex 12)"
+  printf '%s' "$PASS" > "$PASS_FILE"
+  chmod 600 "$PASS_FILE"
+  echo "IMI-LAN 初始访问密码：$PASS" > "${SYNOPKG_TEMP_LOGFILE:-/dev/null}"
+fi
+if [ ! -s "$SECRET_FILE" ]; then
+  openssl rand -hex 32 > "$SECRET_FILE"
+  chmod 600 "$SECRET_FILE"
+fi
+exit 0
