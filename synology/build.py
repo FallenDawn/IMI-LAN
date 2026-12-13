@@ -80,7 +80,7 @@ def write_info(
         "startable": "yes",
         "ctl_stop": "yes",
     }
-    path.write_text("".join(f'{key}="{value}"\\n' for key, value in fields.items()), encoding="utf-8")
+    path.write_text("".join(f'{key}="{value}"\n' for key, value in fields.items()), encoding="utf-8")
 
 def verify_elf(path: Path, expected: int) -> None:
     with path.open("rb") as stream:
