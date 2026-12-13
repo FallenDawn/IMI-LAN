@@ -1,4 +1,3 @@
 #!/bin/sh
-set -eu
-"${SYNOPKG_PKGDEST}/scripts/start-stop-status" stop 2>/dev/null || true
+# DSM calls start-stop-status stop before preuninst for a running package.
 exit 0
