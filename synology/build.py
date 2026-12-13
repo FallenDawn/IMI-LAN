@@ -82,6 +82,7 @@ def write_info(
     }
     path.write_text("".join(f'{key}="{value}"\n' for key, value in fields.items()), encoding="utf-8")
 
+
 def verify_elf(path: Path, expected: int) -> None:
     with path.open("rb") as stream:
         head = stream.read(20)
@@ -133,6 +134,11 @@ def build(args: argparse.Namespace) -> Path:
     (stage / "share").mkdir()
     shutil.copy2(SYN / "go2rtc.yaml.example", stage / "share" / "go2rtc.yaml.example")
 
+    # resource.port-config.protocol-file is resolved relative to the installed
+    # package target directory. Therefore imi-lan.sc must be in package.tgz's
+    # root (the stage tree), not merely beside package.tgz in the outer SPK.
+    shutil.copy2(SYN / "imi-lan.sc", stage / "imi-lan.sc")
+
     package_tgz = work / "package.tgz"
     make_tgz(stage, package_tgz)
 
@@ -157,7 +163,6 @@ def build(args: argparse.Namespace) -> Path:
         destination.chmod(0o755)
     shutil.copy2(SYN / "conf" / "privilege", pkg / "conf" / "privilege")
     shutil.copy2(SYN / "conf" / "resource", pkg / "conf" / "resource")
-    shutil.copy2(SYN / "imi-lan.sc", pkg / "imi-lan.sc")
     shutil.copy2(ROOT / "LICENSE", pkg / "LICENSE")
 
     icon_source = ROOT / "desktop" / "assets" / "icon.png"
@@ -179,7 +184,7 @@ def build(args: argparse.Namespace) -> Path:
         required = {
             "INFO", "package.tgz", "scripts/preinst", "scripts/postinst",
             "scripts/preuninst", "scripts/postuninst", "scripts/start-stop-status",
-            "conf/privilege", "conf/resource", "imi-lan.sc", "PACKAGE_ICON.PNG", "PACKAGE_ICON_256.PNG",
+            "conf/privilege", "conf/resource", "PACKAGE_ICON.PNG", "PACKAGE_ICON_256.PNG",
         }
         missing = required - names
         if missing:
@@ -200,7 +205,10 @@ def build(args: argparse.Namespace) -> Path:
         payload = tf.extractfile("package.tgz").read()
         with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as app:
             app_names = set(app.getnames())
-            for name in ("bin/go2rtc", "bin/imi-gateway", "server/qr-login.js", "www/index.html"):
+            for name in (
+                "imi-lan.sc", "bin/go2rtc", "bin/imi-gateway",
+                "server/qr-login.js", "www/index.html",
+            ):
                 if name not in app_names:
                     raise RuntimeError(f"package.tgz missing {name}")
             for name in ("bin/go2rtc", "bin/imi-gateway"):
