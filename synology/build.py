@@ -11,18 +11,18 @@ import hashlib
 import importlib.util
 import io
 import os
+import re
 import shutil
 import struct
-from datetime import datetime, timezone
-import subprocess
 import tarfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SYN = ROOT / "synology"
 BUILD = SYN / ".build"
 DIST = SYN / "dist"
-VERSION_DEFAULT = "2.1.7-0001"
+SOURCE_DATE_EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1600000000"))
 TARGETS = {"x86_64": ("amd64", 62), "armv8": ("arm64", 183)}
 
 
@@ -39,9 +39,16 @@ def add_tree_tar(tf: tarfile.TarFile, root: Path) -> None:
     for path in sorted(root.rglob("*")):
         rel = path.relative_to(root).as_posix()
         info = tf.gettarinfo(str(path), arcname=rel)
+        # Set archive modes explicitly; Windows does not reliably preserve chmod bits.
+        if path.is_dir():
+            info.mode = 0o755
+        elif rel.startswith("scripts/") or rel in ("bin/go2rtc", "bin/imi-gateway"):
+            info.mode = 0o755
+        else:
+            info.mode = 0o644
         info.uid = info.gid = 0
         info.uname = info.gname = ""
-        info.mtime = 1600000000
+        info.mtime = SOURCE_DATE_EPOCH
         if path.is_file():
             with path.open("rb") as stream:
                 tf.addfile(info, stream)
@@ -70,12 +77,12 @@ def write_info(
         "arch": arch,
         "os_min_ver": "7.2-64570",
         "maintainer": "FallenDawn",
-        "maintainer_url": "https://github.com/FallenDawn/IMI-LAN",
-        "support_url": "https://github.com/FallenDawn/IMI-LAN/issues",
+        "maintainer_url": "https://github.com/pigstrong9/IMI-LAN",
+        "support_url": "https://github.com/pigstrong9/IMI-LAN/issues",
         "install_dep_packages": "Node.js_v22",
         "extractsize": str(extract_size_kb),
         "toolkit_version": toolkit_version,
-        "create_time": datetime.now(timezone.utc).strftime("%Y%m%d-%H:%M:%S"),
+        "create_time": datetime.fromtimestamp(SOURCE_DATE_EPOCH, timezone.utc).strftime("%Y%m%d-%H:%M:%S"),
         "checksum": payload_md5,
         "startable": "yes",
         "ctl_stop": "yes",
@@ -148,9 +155,8 @@ def build(args: argparse.Namespace) -> Path:
     shutil.copy2(package_tgz, pkg / "package.tgz")
     payload_md5 = hashlib.md5(package_tgz.read_bytes()).hexdigest()
     # Mirror Synology's pkg_make_package() extractsize calculation.
-    extract_size_kb = int(subprocess.check_output(
-        ["du", "-sk", str(stage)], text=True
-    ).split()[0])
+    total_bytes = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file())
+    extract_size_kb = (total_bytes + 1023) // 1024
     toolkit_version = os.environ.get("DSM_BUILD_NUM", "64570")
     write_info(
         pkg / "INFO", args.arch, args.version, payload_md5,
@@ -189,6 +195,11 @@ def build(args: argparse.Namespace) -> Path:
         missing = required - names
         if missing:
             raise RuntimeError(f"SPK missing required entries: {sorted(missing)}")
+        outer_members = {member.name: member for member in tf.getmembers()}
+        for name in ("scripts/preinst", "scripts/postinst", "scripts/preuninst",
+                     "scripts/postuninst", "scripts/start-stop-status"):
+            if not (outer_members[name].mode & 0o111):
+                raise RuntimeError(f"{name} is not executable in SPK")
         info_text = tf.extractfile("INFO").read().decode("utf-8")
         if f'arch="{args.arch}"' not in info_text:
             raise RuntimeError("SPK INFO architecture mismatch")
@@ -211,7 +222,10 @@ def build(args: argparse.Namespace) -> Path:
             ):
                 if name not in app_names:
                     raise RuntimeError(f"package.tgz missing {name}")
+            app_members = {member.name: member for member in app.getmembers()}
             for name in ("bin/go2rtc", "bin/imi-gateway"):
+                if not (app_members[name].mode & 0o111):
+                    raise RuntimeError(f"{name} is not executable in package.tgz")
                 head = app.extractfile(name).read(20)
                 if struct.unpack_from("<H", head, 18)[0] != machine:
                     raise RuntimeError(f"{name} has the wrong ELF architecture")
@@ -228,9 +242,22 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--arch", choices=sorted(TARGETS), required=True)
     parser.add_argument("--go", default=os.environ.get("GO", "go"))
-    parser.add_argument("--version", default=VERSION_DEFAULT, help="DSM package version, e.g. 2.1.7-0001")
-    parser.add_argument("--app-version", default=None, help="IMI-LAN application version embedded in gateway; defaults to the part before the DSM build suffix")
-    build(parser.parse_args())
+    parser.add_argument("--version", default=None, help="override DSM package version (default: manifest version plus build number)")
+    parser.add_argument("--build-number", default=os.environ.get("GITHUB_RUN_NUMBER", "1"), help="Synology package build suffix; defaults to GITHUB_RUN_NUMBER or 1")
+    parser.add_argument("--app-version", default=None, help="IMI-LAN application version embedded in gateway; defaults to fpk/manifest")
+    args = parser.parse_args()
+    manifest_text = (ROOT / "fpk" / "manifest").read_text(encoding="utf-8")
+    match = re.search(r"^version\\s*=\\s*(\\S+)\\s*$", manifest_text, flags=re.M)
+    if not match:
+        raise RuntimeError("fpk/manifest does not define a version")
+    manifest_version = match.group(1)
+    if not args.build_number.isdigit():
+        raise RuntimeError("--build-number must contain digits only")
+    args.version = args.version or f"{manifest_version}-{int(args.build_number):04d}"
+    args.app_version = args.app_version or manifest_version
+    if not re.fullmatch(re.escape(manifest_version) + r"-\\d+", args.version):
+        raise RuntimeError(f"DSM package version must be {manifest_version}-<build-number>")
+    build(args)
 
 
 if __name__ == "__main__":
