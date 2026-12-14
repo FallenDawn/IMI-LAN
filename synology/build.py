@@ -247,7 +247,7 @@ def main() -> None:
     parser.add_argument("--app-version", default=None, help="IMI-LAN application version embedded in gateway; defaults to fpk/manifest")
     args = parser.parse_args()
     manifest_text = (ROOT / "fpk" / "manifest").read_text(encoding="utf-8")
-    match = re.search(r"^version\\s*=\\s*(\\S+)\\s*$", manifest_text, flags=re.M)
+    match = re.search(r"^version\s*=\s*(\S+)\s*$", manifest_text, flags=re.M)
     if not match:
         raise RuntimeError("fpk/manifest does not define a version")
     manifest_version = match.group(1)
@@ -255,7 +255,7 @@ def main() -> None:
         raise RuntimeError("--build-number must contain digits only")
     args.version = args.version or f"{manifest_version}-{int(args.build_number):04d}"
     args.app_version = args.app_version or manifest_version
-    if not re.fullmatch(re.escape(manifest_version) + r"-\\d+", args.version):
+    if not re.fullmatch(re.escape(manifest_version) + r"-\d+", args.version):
         raise RuntimeError(f"DSM package version must be {manifest_version}-<build-number>")
     build(args)
 
