@@ -2,15 +2,18 @@ name: Synology DSM 7 packages
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
   push:
     branches:
-      - feature/synology-dsm7
+      - main
     paths:
       - "synology/**"
       - "fpk/**"
       - "web/**"
       - "qr-login.js"
       - ".github/workflows/synology.yml"
+      - ".github/workflows/release.yml"
 
 permissions:
   contents: read
