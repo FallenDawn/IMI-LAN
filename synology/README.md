@@ -4,8 +4,8 @@ This directory contains the Synology DSM 7 native package integration. It reuses
 
 ## Requirements
 
-- DSM 7.2 or newer. The QR login helper uses Synology's Node.js v22 package.
-- The package installs the official `Node.js_v22` dependency automatically.
+- DSM 7.2 or newer.
+- Synology's official `Node.js_v22` package must be available from an enabled Package Center source. It is declared as a hard package dependency and DSM will not install IMI-LAN if the dependency cannot be resolved. Node.js 22 is used by the QR login helper.
 
 ## Supported build targets
 
@@ -47,10 +47,12 @@ The password display is deliberately independent of password creation:
 
 The package data directory is retained across upgrades. Users should save the password displayed by Package Center and change it through the IMI-LAN web settings if desired.
 
-The QR login helper requires Node.js 22. The package declares the DSM Node.js 22 package dependency. If that dependency is unavailable for a particular model/architecture, QR login will be unavailable until a compatible runtime is provided.
+The QR login helper requires Node.js 22. Because `Node.js_v22` is declared in `INFO` as a hard dependency, DSM must be able to install that package for the NAS model and architecture; if it is unavailable, the IMI-LAN package installation itself will be blocked.
 
 ## Validation policy
 
 A successful cross-compile is not the same as a supported NAS. The x86_64 package is the first hardware target for DS1819+. ARMv8 remains a build target until install/start, QR login, camera discovery, WebRTC audio/video, PTZ, upgrade, reboot, and uninstall have been checked on at least one real ARMv8 DSM 7 device.
+
+An unsigned SPK may be blocked by Package Center's publisher trust setting. Before manual installation, set **Package Center → Settings → General → Trust Level** to **Any publisher**, then restore your preferred trust setting after installation if desired.
 
 Do not mark an architecture as hardware-tested based on CI alone.
